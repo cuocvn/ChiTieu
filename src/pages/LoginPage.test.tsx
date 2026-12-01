@@ -16,7 +16,6 @@ const mockAuth: AuthContextValue = {
   signUpWithEmail: vi.fn(),
   resetPassword: vi.fn(),
   signInWithGoogle: vi.fn(),
-  signInWithFacebook: vi.fn(),
   sendPhoneOtp: vi.fn(),
   confirmPhoneOtp: vi.fn(),
   resetPhoneRecaptcha: vi.fn(),
@@ -47,13 +46,13 @@ describe('LoginPage', () => {
     mockAuth.missingEnvVars = [];
   });
 
-  it('hiển thị đủ 4 tab phương thức đăng nhập', () => {
+  it('hiển thị đủ 3 tab phương thức đăng nhập (Email, Số điện thoại, Google)', () => {
     renderLoginPage();
 
     expect(screen.getByRole('tab', { name: 'Email' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Số điện thoại' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Google' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Facebook' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Facebook' })).not.toBeInTheDocument();
   });
 
   it('cho phép đăng nhập, đăng ký và quên mật khẩu bằng Email/Password', async () => {
@@ -129,19 +128,14 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/OTP không đúng/i);
   });
 
-  it('gọi đăng nhập Google và Facebook trên tab tương ứng', async () => {
+  it('gọi đăng nhập Google trên tab Google', async () => {
     const user = userEvent.setup();
     vi.mocked(mockAuth.signInWithGoogle).mockResolvedValueOnce(undefined);
-    vi.mocked(mockAuth.signInWithFacebook).mockResolvedValueOnce(undefined);
     renderLoginPage();
 
     await user.click(screen.getByRole('tab', { name: 'Google' }));
     await user.click(screen.getByRole('button', { name: 'Đăng nhập bằng Google' }));
     expect(mockAuth.signInWithGoogle).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole('tab', { name: 'Facebook' }));
-    await user.click(screen.getByRole('button', { name: 'Đăng nhập bằng Facebook' }));
-    expect(mockAuth.signInWithFacebook).toHaveBeenCalledTimes(1);
   });
 
   it('tự chuyển hướng khỏi /login khi user đã đăng nhập', () => {

@@ -55,7 +55,6 @@ vi.mock('../lib/firebase', () => ({
   isFirebaseConfigured: true,
   missingFirebaseEnvVars: [],
   googleProvider: {},
-  facebookProvider: {},
   assertFirebaseReady: () => ({
     app: {},
     auth: {
@@ -74,7 +73,6 @@ vi.mock('../lib/userProfile', () => ({
 vi.mock('firebase/auth', () => ({
   RecaptchaVerifier: vi.fn(),
   GoogleAuthProvider: vi.fn(),
-  FacebookAuthProvider: vi.fn(),
   onIdTokenChanged: (_auth: unknown, cb: (user: User | null) => void) => {
     idTokenListeners.add(cb);
     cb(authState.currentUser);

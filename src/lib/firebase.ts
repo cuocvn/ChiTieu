@@ -1,6 +1,5 @@
 import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 import {
-  FacebookAuthProvider,
   GoogleAuthProvider,
   connectAuthEmulator,
   getAuth,
@@ -108,10 +107,6 @@ if (isFirebaseConfigured) {
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-export const facebookProvider = new FacebookAuthProvider();
-facebookProvider.addScope('email');
-facebookProvider.addScope('public_profile');
 
 export function assertFirebaseReady(): { app: FirebaseApp; auth: Auth; db: Firestore } {
   if (!app || !auth || !db) {

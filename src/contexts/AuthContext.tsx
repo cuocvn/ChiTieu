@@ -23,7 +23,6 @@ import {
 import {
   assertFirebaseReady,
   auth,
-  facebookProvider,
   googleProvider,
   isFirebaseConfigured,
   missingFirebaseEnvVars,
@@ -44,7 +43,6 @@ export interface AuthContextValue {
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
-  signInWithFacebook: () => Promise<void>;
   sendPhoneOtp: (phoneNumber: string, containerId: string) => Promise<ConfirmationResult>;
   confirmPhoneOtp: (confirmationResult: ConfirmationResult, otpCode: string) => Promise<void>;
   resetPhoneRecaptcha: () => void;
@@ -175,12 +173,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await syncUserDocument(credential.user);
   }, [syncUserDocument]);
 
-  const signInWithFacebook = useCallback(async () => {
-    const { auth: activeAuth } = assertFirebaseReady();
-    const credential = await signInWithPopup(activeAuth, facebookProvider);
-    await syncUserDocument(credential.user);
-  }, [syncUserDocument]);
-
   const sendPhoneOtp = useCallback(
     async (phoneNumber: string, containerId: string): Promise<ConfirmationResult> => {
       const { auth: activeAuth } = assertFirebaseReady();
@@ -248,7 +240,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUpWithEmail,
         resetPassword,
         signInWithGoogle,
-        signInWithFacebook,
         sendPhoneOtp,
         confirmPhoneOtp,
         resetPhoneRecaptcha,

@@ -6,7 +6,7 @@
 
 ## 1. Kiến trúc & tính năng
 
-- **Auth đa phương thức**: Email/Password (đăng nhập, đăng ký, quên mật khẩu), Số điện thoại (OTP qua invisible `RecaptchaVerifier`), Google, Facebook; tự lưu hồ sơ `users/{uid}` sau lần đăng nhập đầu tiên và xử lý phiên hết hạn (`onIdTokenChanged` + kiểm tra `unauthenticated`).
+- **Auth đa phương thức**: Email/Password (đăng nhập, đăng ký, quên mật khẩu), Số điện thoại (OTP qua invisible `RecaptchaVerifier`), Google; tự lưu hồ sơ `users/{uid}` sau lần đăng nhập đầu tiên và xử lý phiên hết hạn (`onIdTokenChanged` + kiểm tra `unauthenticated`).
 - **Quick Input & Parser tiếng Việt**:
   - `"cơm gà 30k"` → `name="cơm gà"`, `amount=30000`, `eatenAt=now`, `status="eaten"`
   - `"phở 45k 12h30 25/12"` → `25/12 12:30` (năm hiện tại), `status` theo so sánh `now`
@@ -31,7 +31,7 @@ Xem chi tiết tại [FIREBASE_SETUP.md](FIREBASE_SETUP.md). Tóm tắt nhanh:
 1. Mở https://console.firebase.google.com/ → chọn project (ví dụ `chitieu-51f27`).
 2. **Project Settings → General → Your apps → Web (`</>`)**: tạo Web App để lấy `firebaseConfig`.
 3. **Authentication → Sign-in method**:
-   - Bật **Email/Password**, **Phone** (khuyến nghị thêm số test khi dev local), **Google** (điền support email), **Facebook** (dán App ID/Secret từ https://developers.facebook.com/ và thêm OAuth Redirect URI của Firebase vào Meta App).
+   - Bật **Email/Password**, **Phone** (khuyến nghị thêm số test khi dev local), **Google** (điền support email).
 4. **Authentication → Settings → Authorized domains**:
    - Đảm bảo có `localhost` (dev), `<project-id>.firebaseapp.com`, `<project-id>.web.app`, và domain production (Phone Auth không chạy ở domain chưa được authorize).
 5. **Firestore Database**: tạo database ở Production mode (gợi ý region `asia-southeast1`).
@@ -101,5 +101,5 @@ Xem chi tiết tại [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 - [x] `npm run typecheck`, `npm test`, `npm run build` đều pass.
 - [x] `npm run test:rules` pass trên Firestore Emulator (chặn unauthenticated, chặn cross-user đọc/ghi/list, validate schema).
 - [x] File `.env.local` và `*-firebase-adminsdk-*.json` không bị track bởi Git.
-- [ ] Đã thêm GitHub Secrets (`FIREBASE_SERVICE_ACCOUNT`, `VITE_FIREBASE_*`) và bật 4 Auth providers + Authorized domains trên Firebase Console.
+- [ ] Đã thêm GitHub Secrets (`FIREBASE_SERVICE_ACCOUNT`, `VITE_FIREBASE_*`) và bật 3 Auth providers + Authorized domains trên Firebase Console.
 - [ ] Đã deploy `firestore.rules` và `firestore.indexes.json` lên Firebase project thật trước khi sử dụng production.

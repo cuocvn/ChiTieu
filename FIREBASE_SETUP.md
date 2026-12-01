@@ -18,7 +18,7 @@ Hướng dẫn này dùng cho project Firebase (ví dụ `chitieu-51f27`) để 
 
 > Không commit `.env.local` hay file `*-firebase-adminsdk-*.json` lên Git (đã được chặn trong `.gitignore`).
 
-## 2. Bật 4 phương thức đăng nhập (Sign-in providers)
+## 2. Bật 3 phương thức đăng nhập (Sign-in providers)
 
 Vào **Build → Authentication → Sign-in method** → **Add new provider** và bật lần lượt:
 
@@ -35,14 +35,7 @@ Vào **Build → Authentication → Sign-in method** → **Add new provider** v�
 1. Chọn **Google** → bật **Enable**.
 2. Điền **Project support email** → **Save**.
 
-### D. Facebook
-1. Mở [Meta for Developers](https://developers.facebook.com/), tạo App mới (loại *Consumer* hoặc *Authenticate and request data from users*).
-2. Thêm sản phẩm **Facebook Login** → chọn nền tảng **Web**.
-3. Quay lại Firebase Console → **Authentication → Sign-in method → Facebook** → bật **Enable**, copy dòng **OAuth redirect URI** (`https://<project-id>.firebaseapp.com/__/auth/handler`).
-4. Dán OAuth redirect URI này vào **Facebook Login → Settings → Valid OAuth Redirect URIs** trên Meta for Developers và lưu lại.
-5. Copy **App ID** và **App Secret** từ Meta App (**App settings → Basic**) dán ngược vào Firebase Console → **Save**.
-
-## 3. Thêm Authorized domains (bắt buộc cho Google, Facebook & Phone Auth)
+## 3. Thêm Authorized domains (bắt buộc cho Google & Phone Auth)
 
 1. Vào **Authentication → Settings → Authorized domains**.
 2. Kiểm tra đã có:

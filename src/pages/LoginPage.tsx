@@ -4,7 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { mapFirebaseAuthError, type MappedAuthError } from '../lib/authErrors';
 
-type AuthTabId = 'email' | 'phone' | 'google' | 'facebook';
+type AuthTabId = 'email' | 'phone' | 'google';
 
 interface AuthTabOption {
   id: AuthTabId;
@@ -15,7 +15,6 @@ const AUTH_TABS: readonly AuthTabOption[] = [
   { id: 'email', label: 'Email' },
   { id: 'phone', label: 'Số điện thoại' },
   { id: 'google', label: 'Google' },
-  { id: 'facebook', label: 'Facebook' },
 ];
 
 const RECAPTCHA_CONTAINER_ID = 'recaptcha-container';
@@ -50,17 +49,6 @@ function GoogleIcon() {
   );
 }
 
-function FacebookIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#1877F2"
-        d="M24 12.1C24 5.4 18.6 0 12 0S0 5.4 0 12.1C0 18.1 4.4 23.1 10.1 24v-8.4H7.1v-3.5h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9v2.3h3.4l-.5 3.5h-2.9V24C19.6 23.1 24 18.1 24 12.1z"
-      />
-    </svg>
-  );
-}
-
 export function LoginPage() {
   const {
     user,
@@ -73,7 +61,6 @@ export function LoginPage() {
     signUpWithEmail,
     resetPassword,
     signInWithGoogle,
-    signInWithFacebook,
     sendPhoneOtp,
     confirmPhoneOtp,
     resetPhoneRecaptcha,
@@ -479,29 +466,6 @@ export function LoginPage() {
             >
               <GoogleIcon />
               <span>{submitting ? 'Đang kết nối Google...' : 'Đăng nhập bằng Google'}</span>
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'facebook' && (
-          <div
-            role="tabpanel"
-            id="panel-facebook"
-            aria-labelledby="tab-facebook"
-            className="tab-panel oauth-panel"
-          >
-            <p className="helper-note">
-              Đăng nhập bằng tài khoản Facebook (yêu cầu đã cấu hình Facebook App ID &amp; App Secret trong
-              Firebase Console).
-            </p>
-            <button
-              type="button"
-              className="oauth-btn"
-              onClick={() => void runAuthAction(signInWithFacebook)}
-              disabled={submitting || !isConfigured}
-            >
-              <FacebookIcon />
-              <span>{submitting ? 'Đang kết nối Facebook...' : 'Đăng nhập bằng Facebook'}</span>
             </button>
           </div>
         )}

@@ -9,8 +9,8 @@
 ## 2. Kiểm tra bảo mật & cấu hình
 - [x] `.gitignore` chặn `.env`, `.env.local`, `*firebase-adminsdk*.json`, `serviceAccountKey.json`, `node_modules/`, `dist/`.
 - [x] Kiểm tra `git status` không lộ file private key hoặc `.env*`.
-- [ ] Trên Firebase Console: bật đủ 4 Auth providers (**Email/Password**, **Phone**, **Google**, **Facebook**).
-- [ ] Trên Firebase Console → **Authorized domains**: thêm domain Firebase Hosting (`<project-id>.web.app`, `<project-id>.firebaseapp.com`) và custom domain (nếu có) để Google/Facebook/Phone Auth hoạt động trên production.
+- [ ] Trên Firebase Console: bật đủ 3 Auth providers (**Email/Password**, **Phone**, **Google**).
+- [ ] Trên Firebase Console → **Authorized domains**: thêm domain Firebase Hosting (`<project-id>.web.app`, `<project-id>.firebaseapp.com`) và custom domain (nếu có) để Google & Phone Auth hoạt động trên production.
 - [ ] Trên GitHub Repository → **Settings → Secrets and variables → Actions**: khai báo `FIREBASE_SERVICE_ACCOUNT` và các biến `VITE_FIREBASE_*`.
 
 ## 3. Deploy & nghiệm thu thực tế
