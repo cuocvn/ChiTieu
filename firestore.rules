@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidMonthKey(value) {
+      return value is string && value.matches('^\\d{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidNote(data) {
+      return !('note' in data) || (data.note is string && data.note.size() <= 500);
+    }
+
+    function isValidEntryData(data) {
+      return data.keys().hasAll(['name', 'amount', 'eatenAt', 'status', 'monthKey', 'createdAt'])
+        && data.keys().hasOnly(['name', 'amount', 'eatenAt', 'status', 'monthKey', 'createdAt', 'note'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 200
+        && data.amount is int
+        && data.amount > 0
+        && data.amount <= 1000000000
+        && data.eatenAt is timestamp
+        && data.status in ['eaten', 'planned']
+        && isValidMonthKey(data.monthKey)
+        && data.createdAt is timestamp
+        && isValidNote(data);
+    }
+
+    // Hồ sơ user
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'phoneNumber', 'createdAt'])
+        && (!('displayName' in request.resource.data) || request.resource.data.displayName == null || request.resource.data.displayName is string)
+        && (!('email' in request.resource.data) || request.resource.data.email == null || request.resource.data.email is string)
+        && (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber == null || request.resource.data.phoneNumber is string);
+      allow delete: if isOwner(uid);
+
+      // Các khoản chi tiêu ăn uống của user
+      match /entries/{entryId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidEntryData(request.resource.data);
+        allow update: if isOwner(uid)
+          && resource != null
+          && isValidEntryData(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Chặn mọi truy cập ngoài scope users/{uid}
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
