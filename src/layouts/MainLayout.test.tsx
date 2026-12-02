@@ -105,5 +105,9 @@ describe('MainLayout', () => {
     expect(screen.getByText('Trang Lịch sử')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Sức khoẻ' }));
     expect(screen.getByText('Trang Sức khoẻ')).toBeInTheDocument();
+
+    // Bấm nút nổi Trợ lý AI trên MainLayout -> mở modal Trợ lý AI
+    await user.click(screen.getByRole('button', { name: 'Mở Trợ lý AI' }));
+    expect(screen.getByRole('heading', { name: 'Trợ lý AI ĂnGìChiTiêu' })).toBeInTheDocument();
   });
 });

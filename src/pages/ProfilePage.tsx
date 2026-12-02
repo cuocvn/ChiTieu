@@ -1,22 +1,29 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Bell,
+  BookOpen,
   Cake,
   Edit3,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   LogOut,
   Mail,
   Palette,
   Phone,
+  ShieldCheck,
   Volume2,
+  X,
 } from 'lucide-react';
+import { AppInfoSections } from '../components/AppInfoSections';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useAppData } from '../contexts/AppDataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { APP_INFO, type AppInfoSectionTab } from '../lib/appContent';
 import { mapFirebaseAuthError } from '../lib/authErrors';
+import { readTermsConsent } from '../lib/termsConsent';
 import {
   calculateAgeFromBirthDate,
   deriveBirthDateFromAge,
@@ -46,6 +53,8 @@ export function ProfilePage() {
   const { showToast } = useToast();
 
   const [signingOut, setSigningOut] = useState(false);
+  const [infoModalTab, setInfoModalTab] = useState<AppInfoSectionTab | null>(null);
+  const termsConsent = readTermsConsent();
 
   // Chỉnh sửa thông tin cá nhân (tên, ngày sinh, tuổi)
   const [editingInfo, setEditingInfo] = useState(false);
@@ -542,6 +551,47 @@ export function ProfilePage() {
         </div>
       </section>
 
+      <section className="profile-settings-card" aria-label="Thông tin ứng dụng và hướng dẫn">
+        <div className="profile-security-header">
+          <div>
+            <h2 className="profile-section-heading">Thông tin, Hướng dẫn &amp; Điều khoản</h2>
+            <span className="summary-hint">
+              {`${APP_INFO.name} v${APP_INFO.version} · Miễn phí 100%`}
+              {termsConsent
+                ? ` · Đã đồng ý điều khoản (${new Date(termsConsent.acceptedAt).toLocaleDateString('vi-VN')})`
+                : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="profile-info-actions">
+          <button
+            type="button"
+            className="secondary-btn compact profile-info-btn"
+            onClick={() => setInfoModalTab('about')}
+          >
+            <Info size={15} aria-hidden />
+            <span>Thông tin &amp; Mô tả app</span>
+          </button>
+          <button
+            type="button"
+            className="secondary-btn compact profile-info-btn"
+            onClick={() => setInfoModalTab('guide')}
+          >
+            <BookOpen size={15} aria-hidden />
+            <span>Hướng dẫn sử dụng</span>
+          </button>
+          <button
+            type="button"
+            className="secondary-btn compact profile-info-btn"
+            onClick={() => setInfoModalTab('terms')}
+          >
+            <ShieldCheck size={15} aria-hidden />
+            <span>Điều khoản &amp; Bảo mật</span>
+          </button>
+        </div>
+      </section>
+
       <section className="profile-logout-section">
         <button
           type="button"
@@ -553,6 +603,31 @@ export function ProfilePage() {
           <span>{signingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>
         </button>
       </section>
+
+      {infoModalTab && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chi tiết thông tin và hướng dẫn ứng dụng"
+          onClick={() => setInfoModalTab(null)}
+        >
+          <div className="modal-card app-info-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{APP_INFO.name}</h2>
+              <button
+                type="button"
+                className="ghost-btn compact"
+                aria-label="Đóng thông tin ứng dụng"
+                onClick={() => setInfoModalTab(null)}
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <AppInfoSections key={infoModalTab} initialTab={infoModalTab} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

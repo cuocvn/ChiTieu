@@ -260,6 +260,7 @@ import App from '../App';
 describe('End-to-End Flow: Auth -> QuickInput -> Summary -> Edge Cases', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     store.length = 0;
     idCounter.current = 0;
     subscribers.clear();
@@ -299,6 +300,12 @@ describe('End-to-End Flow: Auth -> QuickInput -> Summary -> Edge Cases', () => {
   it('thực hiện trọn luồng login → nhập "cơm gà 30k" → nhập "phở 45k mai 12h" → offline → hết hạn token', async () => {
     const user = userEvent.setup();
     render(<App />);
+
+    // 0. Lần đầu mở app -> bắt buộc tích đồng ý điều khoản trước khi sử dụng
+    const startBtn = screen.getByRole('button', { name: 'Bắt đầu sử dụng miễn phí' });
+    expect(startBtn).toBeDisabled();
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(startBtn);
 
     // 1. Chưa login -> redirect về /login
     expect(screen.getByRole('heading', { name: 'ĂnGìChiTiêu' })).toBeInTheDocument();

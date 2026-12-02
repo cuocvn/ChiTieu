@@ -124,6 +124,13 @@ describe('ProfilePage', () => {
 
     expect(screen.getByRole('button', { name: 'Đổi giao diện màu' })).toBeInTheDocument();
 
+    // Xem Thông tin, Hướng dẫn & Điều khoản ứng dụng ngay trên trang Cá nhân
+    await user.click(screen.getByRole('button', { name: 'Hướng dẫn sử dụng' }));
+    expect(screen.getByText(/1\. Nhập nhanh chi tiêu trong 3 giây/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Điều khoản' }));
+    expect(screen.getByText(/Điều khoản sử dụng \(Miễn phí cộng đồng\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Đóng thông tin ứng dụng' }));
+
     await user.click(screen.getByRole('button', { name: /Đăng xuất/i }));
     expect(signOutMock).toHaveBeenCalledTimes(1);
   });

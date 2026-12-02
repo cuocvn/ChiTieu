@@ -1,6 +1,16 @@
 import { useState, type ComponentType } from 'react';
-import { BarChart3, BookOpen, HeartPulse, History, LogOut, User as UserIcon } from 'lucide-react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  BarChart3,
+  BookOpen,
+  HeartPulse,
+  HelpCircle,
+  History,
+  LogOut,
+  Sparkles,
+  User as UserIcon,
+} from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AiAssistantModal } from '../components/AiAssistantModal';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { AppDataProvider, useAppData } from '../contexts/AppDataContext';
@@ -27,7 +37,9 @@ function MainLayoutShell() {
   const { isOnline, snapshotMeta, dataError, clearDataError, personalInfo } = useAppData();
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const location = useLocation();
+  const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -58,6 +70,14 @@ function MainLayoutShell() {
           <span className="user-pill" title={user?.uid}>
             {displayLabel}
           </span>
+          <NavLink
+            to="/about"
+            className="ghost-btn compact topbar-help-link"
+            aria-label="Thông tin và hướng dẫn"
+            title="Thông tin, hướng dẫn & điều khoản"
+          >
+            <HelpCircle size={17} aria-hidden />
+          </NavLink>
           <ThemeSwitcher />
           <button
             type="button"
@@ -121,6 +141,23 @@ function MainLayoutShell() {
       </div>
 
       <OfflineBanner snapshotMeta={snapshotMeta} />
+
+      <button
+        type="button"
+        className={`ai-fab-btn ${isDesktop ? 'is-desktop' : 'is-mobile'}`}
+        aria-label="Mở Trợ lý AI"
+        onClick={() => setAiOpen(true)}
+      >
+        <Sparkles size={17} aria-hidden />
+        <span>Hỏi AI</span>
+      </button>
+
+      {aiOpen && (
+        <AiAssistantModal
+          onClose={() => setAiOpen(false)}
+          onNavigate={(to) => navigate(to)}
+        />
+      )}
 
       {!isDesktop && (
         <nav className="bottom-nav pb-safe" aria-label="Điều hướng dưới đáy">

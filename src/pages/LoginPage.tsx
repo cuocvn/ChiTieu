@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useAuth } from '../contexts/AuthContext';
 import { mapFirebaseAuthError, type MappedAuthError } from '../lib/authErrors';
@@ -475,6 +475,14 @@ export function LoginPage() {
         )}
 
         <div id={RECAPTCHA_CONTAINER_ID} aria-hidden="true" />
+
+        <nav className="login-legal-links" aria-label="Thông tin và điều khoản ứng dụng">
+          <Link to="/about">Thông tin &amp; Mô tả</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/guide">Hướng dẫn</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/terms">Điều khoản &amp; Bảo mật</Link>
+        </nav>
       </section>
     </main>
   );
