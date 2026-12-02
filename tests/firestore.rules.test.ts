@@ -78,6 +78,60 @@ describe('Firestore Security Rules (users/{uid}/entries)', () => {
     const aliceDb = testEnv.authenticatedContext('alice').firestore();
     const entryRef = doc(aliceDb, 'users/alice/entries/e1');
 
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        displayName: 'Alice',
+        birthDate: '1998-05-14',
+        monthlyBudget: 3000000,
+        reminderEnabled: true,
+        profile: {
+          gender: 'female',
+          heightCm: 160,
+          weightKg: 54,
+          birthYear: 1998,
+          activityLevel: 'light',
+          updatedAt: Timestamp.now(),
+        },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        birthDate: '14/05/1998',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        createdAt: 'not-a-timestamp',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        monthlyBudget: -100,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        profile: {
+          gender: 'female',
+          heightCm: 100,
+          weightKg: 54,
+          birthYear: 1998,
+          activityLevel: 'light',
+        },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users/alice'), {
+        profile: {
+          gender: 'other',
+          heightCm: 165,
+          weightKg: 60,
+          birthYear: 1998,
+          activityLevel: 'light',
+        },
+      }),
+    );
+
     await assertSucceeds(setDoc(entryRef, validEntryPayload()));
     await assertSucceeds(getDoc(entryRef));
     await assertSucceeds(
@@ -102,6 +156,21 @@ describe('Firestore Security Rules (users/{uid}/entries)', () => {
     const bobDb = testEnv.authenticatedContext('bob').firestore();
 
     await assertFails(getDoc(doc(bobDb, 'users/alice')));
+    await assertFails(
+      setDoc(
+        doc(bobDb, 'users/alice'),
+        {
+          profile: {
+            gender: 'male',
+            heightCm: 170,
+            weightKg: 65,
+            birthYear: 1995,
+            activityLevel: 'moderate',
+          },
+        },
+        { merge: true },
+      ),
+    );
     await assertFails(getDoc(doc(bobDb, 'users/alice/entries/e1')));
     await assertFails(getDocs(collection(bobDb, 'users/alice/entries')));
     await assertFails(setDoc(doc(bobDb, 'users/alice/entries/e2'), validEntryPayload()));
@@ -126,7 +195,20 @@ describe('Firestore Security Rules (users/{uid}/entries)', () => {
     );
 
     const validRef = doc(aliceDb, 'users/alice/entries/good1');
-    await assertSucceeds(setDoc(validRef, validEntryPayload()));
+    await assertSucceeds(setDoc(validRef, validEntryPayload({ category: 'Đi lại', calories: 0 })));
+    await assertSucceeds(updateDoc(validRef, { category: 'Mua sắm', calories: 450 }));
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/alice/entries/bad5'),
+        validEntryPayload({ category: 'SaiDanhMuc' }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/alice/entries/bad6'),
+        validEntryPayload({ calories: -50 }),
+      ),
+    );
     await assertFails(
       updateDoc(validRef, {
         createdAt: Timestamp.fromDate(new Date(2020, 0, 1)),

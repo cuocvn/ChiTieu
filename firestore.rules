@@ -17,9 +17,19 @@ service cloud.firestore {
       return !('note' in data) || (data.note is string && data.note.size() <= 500);
     }
 
+    function isValidCategory(data) {
+      return !('category' in data)
+        || (data.category is string && data.category in ['Ăn uống', 'Đi lại', 'Mua sắm', 'Hoá đơn', 'Khác']);
+    }
+
+    function isValidCalories(data) {
+      return !('calories' in data)
+        || (data.calories is int && data.calories >= 0 && data.calories <= 50000);
+    }
+
     function isValidEntryData(data) {
       return data.keys().hasAll(['name', 'amount', 'eatenAt', 'status', 'monthKey', 'createdAt'])
-        && data.keys().hasOnly(['name', 'amount', 'eatenAt', 'status', 'monthKey', 'createdAt', 'note'])
+        && data.keys().hasOnly(['name', 'amount', 'eatenAt', 'status', 'monthKey', 'createdAt', 'note', 'category', 'calories'])
         && data.name is string
         && data.name.size() > 0
         && data.name.size() <= 200
@@ -30,17 +40,47 @@ service cloud.firestore {
         && data.status in ['eaten', 'planned']
         && isValidMonthKey(data.monthKey)
         && data.createdAt is timestamp
-        && isValidNote(data);
+        && isValidNote(data)
+        && isValidCategory(data)
+        && isValidCalories(data);
     }
 
-    // Hồ sơ user
+    function isValidBirthDate(value) {
+      return value == null
+        || (value is string && value.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$'));
+    }
+
+    function isValidHealthProfile(profile) {
+      return profile is map
+        && profile.keys().hasAll(['gender', 'heightCm', 'weightKg', 'birthYear', 'activityLevel'])
+        && profile.keys().hasOnly(['gender', 'heightCm', 'weightKg', 'birthYear', 'activityLevel', 'updatedAt'])
+        && profile.gender in ['male', 'female']
+        && profile.heightCm is int
+        && profile.heightCm >= 130
+        && profile.heightCm <= 210
+        && profile.weightKg is int
+        && profile.weightKg >= 30
+        && profile.weightKg <= 150
+        && profile.birthYear is int
+        && profile.birthYear >= 1950
+        && profile.birthYear <= 2010
+        && profile.activityLevel in ['sedentary', 'light', 'moderate', 'active']
+        && (!('updatedAt' in profile) || profile.updatedAt is timestamp);
+    }
+
+    // Hồ sơ user + hạn mức/tuỳ chọn cá nhân + ngày sinh + hồ sơ sức khoẻ
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['displayName', 'email', 'phoneNumber', 'createdAt'])
-        && (!('displayName' in request.resource.data) || request.resource.data.displayName == null || request.resource.data.displayName is string)
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'phoneNumber', 'createdAt', 'monthlyBudget', 'reminderEnabled', 'profile', 'birthDate'])
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is timestamp)
+        && (!('displayName' in request.resource.data) || request.resource.data.displayName == null || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100))
         && (!('email' in request.resource.data) || request.resource.data.email == null || request.resource.data.email is string)
-        && (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber == null || request.resource.data.phoneNumber is string);
+        && (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber == null || request.resource.data.phoneNumber is string)
+        && (!('birthDate' in request.resource.data) || isValidBirthDate(request.resource.data.birthDate))
+        && (!('monthlyBudget' in request.resource.data) || (request.resource.data.monthlyBudget is int && request.resource.data.monthlyBudget > 0 && request.resource.data.monthlyBudget <= 1000000000))
+        && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
+        && (!('profile' in request.resource.data) || isValidHealthProfile(request.resource.data.profile));
       allow delete: if isOwner(uid);
 
       // Các khoản chi tiêu ăn uống của user

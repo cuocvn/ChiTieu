@@ -14,12 +14,19 @@ const { docMock, getDocMock, setDocMock, serverTimestampMock } = vi.hoisted(() =
 vi.mock('firebase/firestore', () => ({
   doc: docMock,
   getDoc: getDocMock,
+  onSnapshot: vi.fn(),
   setDoc: setDocMock,
   serverTimestamp: serverTimestampMock,
   getFirestore: vi.fn(),
 }));
 
-import { ensureUserDocument } from './userProfile';
+import {
+  calculateAgeFromBirthDate,
+  deriveBirthDateFromAge,
+  ensureUserDocument,
+  formatBirthDateVi,
+  savePersonalInfo,
+} from './userProfile';
 
 const fakeDb = {} as Firestore;
 
@@ -110,5 +117,27 @@ describe('ensureUserDocument', () => {
     expect(r2).toBe(true);
     expect(getDocMock).toHaveBeenCalledTimes(1);
     expect(setDocMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('tính chính xác số tuổi theo ngày sinh và quy đổi tuổi <-> ngày sinh', async () => {
+    const fixedNow = new Date(2026, 11, 2, 10, 0); // 02/12/2026
+    // Sinh nhật đã qua trong năm (14/05/1998) -> 28 tuổi
+    expect(calculateAgeFromBirthDate('1998-05-14', fixedNow)).toBe(28);
+    // Sinh nhật chưa tới trong năm (20/12/1998) -> vẫn 27 tuổi
+    expect(calculateAgeFromBirthDate('1998-12-20', fixedNow)).toBe(27);
+    expect(formatBirthDateVi('1998-05-14')).toBe('14/05/1998');
+
+    // Nhập tuổi 25 với ngày sinh đang có 14/05 -> 2001-05-14
+    const derived = deriveBirthDateFromAge(25, '1998-05-14', fixedNow);
+    expect(derived).toBe('2001-05-14');
+    expect(calculateAgeFromBirthDate(derived, fixedNow)).toBe(25);
+
+    setDocMock.mockResolvedValueOnce(undefined);
+    await savePersonalInfo('u5', { displayName: 'Minh Anh', birthDate: '1998-05-14' }, fakeDb);
+    expect(setDocMock).toHaveBeenCalledWith(
+      { path: 'users/u5' },
+      { displayName: 'Minh Anh', birthDate: '1998-05-14' },
+      { merge: true },
+    );
   });
 });

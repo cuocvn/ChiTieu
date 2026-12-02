@@ -8,14 +8,18 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  EmailAuthProvider,
   RecaptchaVerifier,
   createUserWithEmailAndPassword,
+  linkWithCredential,
   onIdTokenChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
   signOut as firebaseSignOut,
+  updatePassword,
   updateProfile,
   type ConfirmationResult,
   type User,
@@ -46,6 +50,9 @@ export interface AuthContextValue {
   sendPhoneOtp: (phoneNumber: string, containerId: string) => Promise<ConfirmationResult>;
   confirmPhoneOtp: (confirmationResult: ConfirmationResult, otpCode: string) => Promise<void>;
   resetPhoneRecaptcha: () => void;
+  updateDisplayName?: (displayName: string) => Promise<void>;
+  changePassword?: (currentPassword: string, newPassword: string) => Promise<void>;
+  linkPassword?: (newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -219,6 +226,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [resetPhoneRecaptcha, syncUserDocument],
   );
 
+  const updateDisplayName = useCallback(async (displayName: string) => {
+    const { auth: activeAuth } = assertFirebaseReady();
+    const current = activeAuth.currentUser;
+    if (!current) {
+      throw new Error('Bạn chưa đăng nhập.');
+    }
+    const cleanName = displayName.trim();
+    await updateProfile(current, { displayName: cleanName || null });
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const { auth: activeAuth } = assertFirebaseReady();
+    const current = activeAuth.currentUser;
+    if (!current || !current.email) {
+      throw new Error('Tài khoản hiện tại không hỗ trợ đổi mật khẩu qua Email.');
+    }
+    if (!currentPassword) {
+      throw new Error('Vui lòng nhập mật khẩu hiện tại.');
+    }
+    if (newPassword.length < 6) {
+      throw new Error('Mật khẩu mới cần có ít nhất 6 ký tự.');
+    }
+    const credential = EmailAuthProvider.credential(current.email, currentPassword);
+    try {
+      await reauthenticateWithCredential(current, credential);
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : '';
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        throw new Error('Mật khẩu hiện tại không chính xác.');
+      }
+      throw error;
+    }
+    await updatePassword(current, newPassword);
+  }, []);
+
+  const linkPassword = useCallback(async (newPassword: string) => {
+    const { auth: activeAuth } = assertFirebaseReady();
+    const current = activeAuth.currentUser;
+    if (!current || !current.email) {
+      throw new Error('Cần có địa chỉ Email để tạo mật khẩu đăng nhập.');
+    }
+    if (newPassword.length < 6) {
+      throw new Error('Mật khẩu mới cần có ít nhất 6 ký tự.');
+    }
+    const credential = EmailAuthProvider.credential(current.email, newPassword);
+    await linkWithCredential(current, credential);
+  }, []);
+
   const signOut = useCallback(async () => {
     const { auth: activeAuth } = assertFirebaseReady();
     resetPhoneRecaptcha();
@@ -243,6 +301,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sendPhoneOtp,
         confirmPhoneOtp,
         resetPhoneRecaptcha,
+        updateDisplayName,
+        changePassword,
+        linkPassword,
         signOut,
       }}
     >

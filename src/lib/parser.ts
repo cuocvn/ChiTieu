@@ -1,10 +1,30 @@
+import { estimateCaloriesForExpense } from './foodDatabase';
+
 export type EntryStatus = 'eaten' | 'planned';
+
+export const EXPENSE_CATEGORIES = [
+  'Ăn uống',
+  'Đi lại',
+  'Mua sắm',
+  'Hoá đơn',
+  'Khác',
+] as const;
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const DEFAULT_CATEGORY: ExpenseCategory = 'Ăn uống';
+
+export function isExpenseCategory(value: unknown): value is ExpenseCategory {
+  return typeof value === 'string' && (EXPENSE_CATEGORIES as readonly string[]).includes(value);
+}
 
 export interface ParsedExpenseInput {
   name: string;
   amount: number;
   eatenAt: Date;
   status: EntryStatus;
+  category: ExpenseCategory;
+  calories: number;
 }
 
 interface DateResolution {
@@ -390,12 +410,46 @@ function cleanExpenseName(rawRemaining: string): string {
     .trim();
 }
 
+const CATEGORY_RULES: ReadonlyArray<{ category: ExpenseCategory; patterns: readonly RegExp[] }> = [
+  {
+    category: 'Đi lại',
+    patterns: [
+      /(?:^|[\s,])(xăng|đổ\s+xăng|grab|xanh\s+sm|gojek|taxi|xe\s+ôm|gửi\s+xe|giữ\s+xe|vé\s+xe|rửa\s+xe|sửa\s+xe|thay\s+nhớt|cầu\s+đường|be|xe\s+be|đặt\s+be)(?=$|[\s,.;!?])/i,
+    ],
+  },
+  {
+    category: 'Mua sắm',
+    patterns: [
+      /(?:^|[\s,])(mua|shopee|lazada|tiki|tiktok\s+shop|sắm|siêu\s+thị|winmart|coopmart|quần|áo|giày|dép|túi|mỹ\s+phẩm|đồ\s+dùng)(?=$|[\s,.;!?])/i,
+    ],
+  },
+  {
+    category: 'Hoá đơn',
+    patterns: [
+      /(?:^|[\s,])(hoá\s+đơn|hóa\s+đơn|tiền\s+điện|tiền\s+nước|điện\s+nước|internet|wifi|tiền\s+mạng|tiền\s+nhà|tiền\s+trọ|thuê\s+nhà|cước|4g|nạp\s+thẻ|nạp\s+điện\s+thoại)(?=$|[\s,.;!?])/i,
+    ],
+  },
+];
+
+export function detectCategory(text: string): ExpenseCategory {
+  const normalized = text.trim();
+  if (!normalized) {
+    return DEFAULT_CATEGORY;
+  }
+  for (const rule of CATEGORY_RULES) {
+    if (rule.patterns.some((pattern) => pattern.test(normalized))) {
+      return rule.category;
+    }
+  }
+  return DEFAULT_CATEGORY;
+}
+
 export function determineStatus(eatenAt: Date, now: Date = new Date()): EntryStatus {
   return eatenAt.getTime() <= now.getTime() ? 'eaten' : 'planned';
 }
 
 /**
- * Phân tích chuỗi nhập nhanh tiếng Việt thành tên món, số tiền (VND), thời điểm và trạng thái.
+ * Phân tích chuỗi nhập nhanh tiếng Việt thành tên món, số tiền (VND), thời điểm, trạng thái, danh mục và calo ước tính.
  */
 export function parseInput(raw: string, now: Date = new Date()): ParsedExpenseInput {
   const trimmed = raw.trim();
@@ -405,6 +459,8 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedExpenseIn
       amount: 0,
       eatenAt: new Date(now.getTime()),
       status: 'eaten',
+      category: DEFAULT_CATEGORY,
+      calories: 0,
     };
   }
 
@@ -412,13 +468,56 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedExpenseIn
   const { remaining: withoutAmount, amount } = extractAmount(withoutDateTime);
   const name = cleanExpenseName(withoutAmount);
   const status = determineStatus(eatenAt, now);
+  const category = detectCategory(name);
+  const calories = estimateCaloriesForExpense(name, category);
 
   return {
     name,
     amount,
     eatenAt,
     status,
+    category,
+    calories,
   };
+}
+
+/**
+ * Tách nhiều khoản nhập cách nhau bằng dấu phẩy, chấm phẩy hoặc xuống dòng
+ * (không tách dấu phẩy thập phân/hàng nghìn trong số như "1,5tr" hay "20,000").
+ */
+export function parseMultiInput(raw: string, now: Date = new Date()): ParsedExpenseInput[] {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const segments = trimmed
+    .split(/(?<!\d),(?!\d)|[;\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (segments.length <= 1) {
+    return [parseInput(trimmed, now)];
+  }
+
+  const parsedSegments = segments.map((segment) => parseInput(segment, now));
+  const allValid = parsedSegments.every(
+    (item) => item.name.trim().length > 0 && item.amount > 0,
+  );
+
+  return allValid ? parsedSegments : [parseInput(trimmed, now)];
+}
+
+export function formatCompactVnd(amount: number): string {
+  const rounded = Math.round(amount);
+  if (rounded >= 1_000_000 && rounded % 100_000 === 0) {
+    const m = rounded / 1_000_000;
+    return `${Number.isInteger(m) ? m : String(m).replace('.', ',')}tr`;
+  }
+  if (rounded >= 1_000 && rounded % 1_000 === 0) {
+    return `${rounded / 1_000}k`;
+  }
+  return formatVnd(rounded);
 }
 
 export function formatVnd(amount: number): string {

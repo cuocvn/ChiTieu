@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnd, parseInput } from './parser';
+import { formatCompactVnd, formatVnd, parseInput, parseMultiInput } from './parser';
 
 // Mốc thời gian cố định: 2026-12-01 12:00:00 (giờ local)
 const FIXED_NOW = new Date(2026, 11, 1, 12, 0, 0, 0);
@@ -211,5 +211,40 @@ describe('parseInput', () => {
   it('17. formatVnd hiển thị chuẩn dấu phân tách Việt Nam', () => {
     expect(formatVnd(30000)).toBe('30.000 đ');
     expect(formatVnd(1500000)).toBe('1.500.000 đ');
+  });
+
+  it('18. tự nhận diện category: mặc định Ăn uống, xăng/grab -> Đi lại, mua/shopee -> Mua sắm, hoá đơn -> Hoá đơn', () => {
+    expect(parseInput('cơm gà 30k', FIXED_NOW).category).toBe('Ăn uống');
+    expect(parseInput('nước mía 15k', FIXED_NOW).category).toBe('Ăn uống');
+    expect(parseInput('xăng 100k hôm qua', FIXED_NOW).category).toBe('Đi lại');
+    expect(parseInput('grab 45k', FIXED_NOW).category).toBe('Đi lại');
+    expect(parseInput('mua áo khoác 250k', FIXED_NOW).category).toBe('Mua sắm');
+    expect(parseInput('shopee 150k', FIXED_NOW).category).toBe('Mua sắm');
+    expect(parseInput('tiền điện 450k', FIXED_NOW).category).toBe('Hoá đơn');
+  });
+
+  it('19. parseMultiInput tách nhiều món cách bằng dấu phẩy và giữ nguyên món có dấu phẩy thời gian/tiền', () => {
+    const multi = parseMultiInput('cơm gà 30k, trà đá 5k, xăng 50k', FIXED_NOW);
+    expect(multi).toHaveLength(3);
+    expect(multi[0]).toMatchObject({ name: 'cơm gà', amount: 30000, category: 'Ăn uống' });
+    expect(multi[1]).toMatchObject({ name: 'trà đá', amount: 5000, category: 'Ăn uống' });
+    expect(multi[2]).toMatchObject({ name: 'xăng', amount: 50000, category: 'Đi lại' });
+
+    const singleWithDateComma = parseMultiInput('phở 45k, 12h30 25/12', FIXED_NOW);
+    expect(singleWithDateComma).toHaveLength(1);
+    expect(singleWithDateComma[0]).toMatchObject({ name: 'phở', amount: 45000 });
+
+    const singleDecimal = parseMultiInput('tiệc 1,5tr', FIXED_NOW);
+    expect(singleDecimal).toHaveLength(1);
+    expect(singleDecimal[0].amount).toBe(1_500_000);
+
+    expect(formatCompactVnd(30_000)).toBe('30k');
+    expect(formatCompactVnd(1_500_000)).toBe('1,5tr');
+  });
+
+  it('20. tự động ước tính calories qua fuzzy search và fallback 300 kcal', () => {
+    expect(parseInput('cơm gà 30k', FIXED_NOW).calories).toBe(600);
+    expect(parseInput('phở bò 45k', FIXED_NOW).calories).toBe(450);
+    expect(parseInput('món siêu lạ 25k', FIXED_NOW).calories).toBe(300);
   });
 });

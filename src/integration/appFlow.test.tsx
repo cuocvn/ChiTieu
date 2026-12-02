@@ -14,6 +14,7 @@ interface SubscriberRecord {
 
 const {
   store,
+  idCounter,
   subscribers,
   authState,
   idTokenListeners,
@@ -22,6 +23,7 @@ const {
   signOutMock,
 } = vi.hoisted(() => ({
   store: [] as FoodEntry[],
+  idCounter: { current: 0 },
   subscribers: new Set<SubscriberRecord>(),
   authState: { currentUser: null as User | null },
   idTokenListeners: new Set<(user: User | null) => void>(),
@@ -42,6 +44,16 @@ function notifySubscribers() {
     sub.onData(filtered, { fromCache: false, hasPendingWrites: false });
   }
 }
+
+vi.mock('recharts', async () => {
+  const actual = await vi.importActual<typeof import('recharts')>('recharts');
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
+      <div style={{ width: 400, height: 210 }}>{children}</div>
+    ),
+  };
+});
 
 vi.mock('../lib/firebase', () => ({
   app: {},
@@ -66,11 +78,29 @@ vi.mock('../lib/firebase', () => ({
   }),
 }));
 
-vi.mock('../lib/userProfile', () => ({
-  ensureUserDocument: vi.fn().mockResolvedValue(true),
-}));
+vi.mock('../lib/userProfile', async () => {
+  const actual = await vi.importActual<typeof import('../lib/userProfile')>('../lib/userProfile');
+  let personalState = { displayName: 'Hoàng Quốc', birthDate: null as string | null };
+  return {
+    ...actual,
+    ensureUserDocument: vi.fn().mockResolvedValue(true),
+    readCachedPersonalInfo: vi.fn(() => personalState),
+    subscribePersonalInfo: (
+      _uid: string,
+      onData: (info: { displayName: string; birthDate: string | null }) => void,
+    ) => {
+      onData(personalState);
+      return vi.fn();
+    },
+    savePersonalInfo: vi.fn(async (_uid: string, input: { displayName: string; birthDate: string | null }) => {
+      personalState = { ...input };
+      return personalState;
+    }),
+  };
+});
 
 vi.mock('firebase/auth', () => ({
+  EmailAuthProvider: { credential: vi.fn() },
   RecaptchaVerifier: vi.fn(),
   GoogleAuthProvider: vi.fn(),
   onIdTokenChanged: (_auth: unknown, cb: (user: User | null) => void) => {
@@ -83,6 +113,9 @@ vi.mock('firebase/auth', () => ({
   sendPasswordResetEmail: vi.fn(),
   signInWithPhoneNumber: vi.fn(),
   signInWithPopup: vi.fn(),
+  reauthenticateWithCredential: vi.fn(),
+  updatePassword: vi.fn(),
+  linkWithCredential: vi.fn(),
   updateProfile: vi.fn(),
   signOut: signOutMock,
 }));
@@ -92,13 +125,16 @@ vi.mock('../services/entries', async () => {
   return {
     ...actual,
     addEntry: vi.fn(async (_uid: string, entry: NewEntryInput) => {
-      const id = `entry-${store.length + 1}`;
+      idCounter.current += 1;
+      const id = `entry-${idCounter.current}`;
       store.push({
         id,
         name: entry.name,
         amount: Math.round(entry.amount),
         eatenAt: entry.eatenAt,
         status: entry.status,
+        category: entry.category ?? 'Ăn uống',
+        calories: entry.calories ?? 300,
         note: entry.note,
         createdAt: new Date(),
         monthKey: actual.computeMonthKey(entry.eatenAt),
@@ -121,6 +157,13 @@ vi.mock('../services/entries', async () => {
         store.splice(idx, 1);
         notifySubscribers();
       }
+    }),
+    deleteEntriesByIds: vi.fn(async (_uid: string, entryIds: string[]) => {
+      for (const id of entryIds) {
+        const idx = store.findIndex((item) => item.id === id);
+        if (idx >= 0) store.splice(idx, 1);
+      }
+      notifySubscribers();
     }),
     subscribeLast7DaysEntries: vi.fn((uid, onData, onError, now = new Date()) => {
       const minDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -163,6 +206,52 @@ vi.mock('../services/entries', async () => {
       notifySubscribers();
       return () => subscribers.delete(rec);
     }),
+    subscribeEntries: vi.fn((uid, options, onData, onError) => {
+      const rec: SubscriberRecord = {
+        uid,
+        filterFn: () => true,
+        sortDir: options?.orderDirection ?? 'desc',
+        onData,
+        onError,
+      };
+      subscribers.add(rec);
+      notifySubscribers();
+      return () => subscribers.delete(rec);
+    }),
+  };
+});
+
+vi.mock('../services/budget', async () => {
+  const actual = await vi.importActual<typeof import('../services/budget')>('../services/budget');
+  return {
+    ...actual,
+    subscribeUserPreferences: (
+      _uid: string,
+      onData: (prefs: { monthlyBudget: number; reminderEnabled: boolean }) => void,
+    ) => {
+      onData({ monthlyBudget: 3_000_000, reminderEnabled: false });
+      return vi.fn();
+    },
+    saveUserPreferences: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+vi.mock('../services/health', async () => {
+  const actual = await vi.importActual<typeof import('../services/health')>('../services/health');
+  let storedProfile: Record<string, unknown> | null = null;
+  return {
+    ...actual,
+    subscribeHealthProfile: (
+      _uid: string,
+      onData: (profile: Record<string, unknown> | null) => void,
+    ) => {
+      onData(storedProfile);
+      return vi.fn();
+    },
+    saveHealthProfile: vi.fn(async (_uid: string, input: Record<string, unknown>) => {
+      storedProfile = { ...input, updatedAt: new Date(2026, 11, 2) };
+      return storedProfile;
+    }),
   };
 });
 
@@ -172,6 +261,7 @@ describe('End-to-End Flow: Auth -> QuickInput -> Summary -> Edge Cases', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     store.length = 0;
+    idCounter.current = 0;
     subscribers.clear();
     idTokenListeners.clear();
     authState.currentUser = null;
@@ -222,38 +312,96 @@ describe('End-to-End Flow: Auth -> QuickInput -> Summary -> Edge Cases', () => {
     const quickInput = await screen.findByLabelText('Nhập nhanh chi tiêu đồ ăn');
     expect(screen.getByText('Hoàng Quốc')).toBeInTheDocument();
 
-    // 3. Nhập "cơm gà 30k" -> thấy trong list + tổng 7 ngày và Tháng này tăng lên 30.000 đ
+    // 3. Trên tab Nhật ký: nhập "cơm gà 30k" -> thấy trong mục Đã ăn hôm nay (không có biểu đồ/BMI)
     await user.type(quickInput, 'cơm gà 30k');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('cơm gà')).toBeInTheDocument();
-    expect(screen.getAllByText('30.000 đ', { selector: '.summary-value' })).toHaveLength(2);
-    expect(screen.getByText(/Đã lưu "cơm gà"/i)).toBeInTheDocument();
+    expect(screen.getByText('Đã ăn (1)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Biểu đồ thống kê chi tiêu')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chỉ số BMI:/i)).not.toBeInTheDocument();
 
-    // 4. Nhập "phở 45k mai 12h" -> planned ("Sắp ăn") + vào "Dự kiến", KHÔNG cộng vào tổng eaten
+    // 4. Nhập "phở 45k mai 12h" -> planned ngày mai nên không trộn vào list hôm nay
     await user.type(quickInput, 'phở 45k mai 12h');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(screen.getByText('Sắp ăn (0)')).toBeInTheDocument();
 
-    expect(await screen.findByText('phở')).toBeInTheDocument();
-    expect(screen.getByText('Sắp ăn', { selector: '.status-badge' })).toBeInTheDocument();
+    // 4b. Xoá "cơm gà" -> bấm "Hoàn tác" trên toast để khôi phục
+    await user.click(screen.getByRole('button', { name: 'Xoá cơm gà' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận xoá cơm gà' }));
+    expect(await screen.findByRole('button', { name: 'Hoàn tác' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(await screen.findByText('cơm gà')).toBeInTheDocument();
+
+    // 4c. Đồng bộ giữa 2 thiết bị: Thiết bị B thêm món "bánh cuốn" -> Thiết bị A thấy ngay; Thiết bị B xoá -> biến mất ngay
+    act(() => {
+      const now = new Date();
+      store.push({
+        id: 'device-b-entry',
+        name: 'bánh cuốn',
+        amount: 35000,
+        eatenAt: now,
+        status: 'eaten',
+        category: 'Ăn uống',
+        calories: 380,
+        createdAt: now,
+        monthKey: '2026-12',
+        fromCache: false,
+        hasPendingWrites: false,
+      });
+      notifySubscribers();
+    });
+    expect(await screen.findByText('bánh cuốn')).toBeInTheDocument();
+
+    act(() => {
+      const idx = store.findIndex((item) => item.id === 'device-b-entry');
+      if (idx >= 0) store.splice(idx, 1);
+      notifySubscribers();
+    });
+    expect(screen.queryByText('bánh cuốn')).not.toBeInTheDocument();
+
+    // 5. Chuyển sang tab Thống kê -> thấy SummaryCards, Dự kiến 45.000 đ, Budget & Biểu đồ
+    await user.click(screen.getAllByRole('link', { name: 'Thống kê' })[0]);
+    expect(await screen.findByLabelText('Biểu đồ thống kê chi tiêu')).toBeInTheDocument();
     expect(screen.getByText('Dự kiến:')).toBeInTheDocument();
     expect(screen.getByText('45.000 đ', { selector: '.summary-value' })).toBeInTheDocument();
-    // Tổng 7 ngày & Tháng này vẫn là 30.000 đ (không tăng lên 75.000 đ)
     expect(screen.getAllByText('30.000 đ', { selector: '.summary-value' })).toHaveLength(2);
+    expect(screen.getByLabelText('Hạn mức chi tiêu')).toBeInTheDocument();
 
-    // 5. Edge case mất mạng -> hiển thị pill Ngoại tuyến + toast, vẫn thêm được vào cache
+    // 6. Chuyển sang tab Sức khoẻ -> thiết lập Hồ sơ -> thấy BMI, TDEE & Đã nạp 600 kcal
+    await user.click(screen.getAllByRole('link', { name: 'Sức khoẻ' })[0]);
+    await user.click(await screen.findByRole('button', { name: 'Hồ sơ sức khoẻ' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ sức khoẻ' }));
+    expect(await screen.findByRole('button', { name: 'Cập nhật sức khoẻ' })).toBeInTheDocument();
+    expect(screen.getByText(/Chỉ số BMI:/)).toBeInTheDocument();
+    expect(screen.getByText(/Calo khuyến nghị:/)).toBeInTheDocument();
+    expect(screen.getByText(/Đã nạp: 600 \//)).toBeInTheDocument();
+
+    // 7. Chuyển sang tab Cá nhân -> hiển thị User & cài đặt nhắc nhở
+    await user.click(screen.getAllByRole('link', { name: 'Cá nhân' })[0]);
+    expect(await screen.findByText('quoc@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Bật tắt nhắc nhở 21:00' })).toBeInTheDocument();
+
+    // 8. Quay lại Nhật ký, test Edge case mất mạng -> pill Đang offline, vẫn thêm được vào cache
+    await user.click(screen.getAllByRole('link', { name: 'Nhật ký' })[0]);
+    const diaryInputBack = await screen.findByLabelText('Nhập nhanh chi tiêu đồ ăn');
     act(() => {
       Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
       window.dispatchEvent(new Event('offline'));
     });
 
-    expect(screen.getByText('Ngoại tuyến')).toBeInTheDocument();
-    await user.type(quickInput, 'trà đá 5k');
+    expect(
+      screen.getAllByText(/Đang offline - Thay đổi sẽ đồng bộ khi có mạng/i).length,
+    ).toBeGreaterThanOrEqual(1);
+    await user.type(diaryInputBack, 'trà đá 5k');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('trà đá')).toBeInTheDocument();
-    expect(screen.getAllByText('35.000 đ', { selector: '.summary-value' })).toHaveLength(2);
 
-    // 6. Edge case token hết hạn / bị thu hồi -> tự signOut về /login kèm thông báo
+    // Kiểm tra lại tổng tháng trên tab Thống kê đã tăng lên 35.000 đ
+    await user.click(screen.getAllByRole('link', { name: 'Thống kê' })[0]);
+    expect(await screen.findAllByText('35.000 đ', { selector: '.summary-value' })).toHaveLength(2);
+
+    // 9. Edge case token hết hạn / bị thu hồi -> tự signOut về /login kèm thông báo
     getIdTokenMock.mockRejectedValueOnce({ code: 'auth/user-token-expired' });
     await act(async () => {
       const firstSub = Array.from(subscribers)[0];
@@ -262,5 +410,5 @@ describe('End-to-End Flow: Auth -> QuickInput -> Summary -> Edge Cases', () => {
 
     expect(await screen.findByRole('tab', { name: 'Email' })).toBeInTheDocument();
     expect(screen.getAllByText(/Phiên đăng nhập đã hết hạn/i).length).toBeGreaterThanOrEqual(1);
-  });
+  }, 15_000);
 });

@@ -12,7 +12,7 @@
     ],
     "headers": [
       {
-        "source": "/@(sw.js|registerSW.js|manifest.json)",
+        "source": "/@(index.html|sw.js|registerSW.js|manifest.json)",
         "headers": [
           {
             "key": "Cache-Control",

@@ -12,6 +12,8 @@ function makeEntry(overrides: Partial<FoodEntry> = {}): FoodEntry {
     amount: 30000,
     eatenAt: date,
     status: 'eaten',
+    category: 'Ăn uống',
+    calories: 600,
     createdAt: date,
     monthKey: '2026-12',
     fromCache: false,
@@ -53,6 +55,7 @@ describe('EntryList', () => {
       id: 'p1',
       name: 'phở tối',
       amount: 45000,
+      calories: 450,
       status: 'planned',
       eatenAt: new Date(2026, 11, 2, 19, 0),
     });
@@ -62,6 +65,7 @@ describe('EntryList', () => {
     expect(screen.getByText('phở tối')).toBeInTheDocument();
     expect(screen.getByText('Sắp ăn')).toBeInTheDocument();
     expect(screen.getByText('45.000 đ')).toBeInTheDocument();
+    expect(screen.getByText('450 kcal')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Sửa phở tối' }));
     expect(onEdit).toHaveBeenCalledWith(plannedEntry);
@@ -71,11 +75,24 @@ describe('EntryList', () => {
     expect(onDelete).toHaveBeenCalledWith(plannedEntry);
   });
 
-  it('hiển thị empty state khi chưa có dữ liệu và skeleton khi đang tải', () => {
+  it('hiển thị empty state vui vẻ khi chưa có dữ liệu, skeleton khi đang tải và hỗ trợ xoá cả ngày', async () => {
+    const user = userEvent.setup();
+    const onDeleteDay = vi.fn();
     const { rerender } = render(<EntryList entries={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText(/chưa có khoản chi tiêu nào/i)).toBeInTheDocument();
+    expect(screen.getByText(/hôm nay ăn gì chưa ghi ta/i)).toBeInTheDocument();
 
     rerender(<EntryList entries={[]} loading onEdit={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByLabelText('Danh sách chi tiêu')).toHaveAttribute('aria-busy', 'true');
+
+    rerender(
+      <EntryList
+        entries={[makeEntry({ id: '1', name: 'cơm gà' })]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onDeleteDay={onDeleteDay}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Xoá cả ngày/i }));
+    expect(onDeleteDay).toHaveBeenCalledTimes(1);
   });
 });

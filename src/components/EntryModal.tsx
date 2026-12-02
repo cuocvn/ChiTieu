@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { determineStatus, type EntryStatus } from '../lib/parser';
+import {
+  DEFAULT_CATEGORY,
+  EXPENSE_CATEGORIES,
+  determineStatus,
+  type EntryStatus,
+  type ExpenseCategory,
+} from '../lib/parser';
 import type { FoodEntry, UpdateEntryInput } from '../services/entries';
 
 export interface EntryModalProps {
@@ -19,6 +25,8 @@ export function EntryModal({ entry, onClose, onSave, onDelete }: EntryModalProps
   const [amountInput, setAmountInput] = useState('');
   const [eatenAtInput, setEatenAtInput] = useState('');
   const [status, setStatus] = useState<EntryStatus>('eaten');
+  const [category, setCategory] = useState<ExpenseCategory>(DEFAULT_CATEGORY);
+  const [caloriesInput, setCaloriesInput] = useState('0');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -30,6 +38,8 @@ export function EntryModal({ entry, onClose, onSave, onDelete }: EntryModalProps
     setAmountInput(String(entry.amount));
     setEatenAtInput(toDateTimeLocalValue(entry.eatenAt));
     setStatus(entry.status);
+    setCategory(entry.category ?? DEFAULT_CATEGORY);
+    setCaloriesInput(String(entry.calories ?? 0));
     setNote(entry.note ?? '');
     setConfirmDelete(false);
     setError(null);
@@ -62,6 +72,7 @@ export function EntryModal({ entry, onClose, onSave, onDelete }: EntryModalProps
     event.preventDefault();
     const trimmedName = name.trim();
     const parsedAmount = Math.round(Number(amountInput));
+    const parsedCalories = Math.max(0, Math.round(Number(caloriesInput) || 0));
     const parsedDate = new Date(eatenAtInput);
 
     if (!trimmedName) {
@@ -85,6 +96,8 @@ export function EntryModal({ entry, onClose, onSave, onDelete }: EntryModalProps
         amount: parsedAmount,
         eatenAt: parsedDate,
         status,
+        category,
+        calories: parsedCalories,
         note,
       });
       onClose();
@@ -184,6 +197,34 @@ export function EntryModal({ entry, onClose, onSave, onDelete }: EntryModalProps
               <option value="eaten">Đã ăn</option>
               <option value="planned">Sắp ăn</option>
             </select>
+          </label>
+
+          <label className="field">
+            <span>Danh mục</span>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+              disabled={submitting}
+            >
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Calo (kcal)</span>
+            <input
+              type="number"
+              min={0}
+              max={50000}
+              step={10}
+              value={caloriesInput}
+              onChange={(e) => setCaloriesInput(e.target.value)}
+              disabled={submitting}
+            />
           </label>
 
           <label className="field">

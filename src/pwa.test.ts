@@ -25,12 +25,14 @@ describe('PWA manifest, icons & config baseline', () => {
       theme_color: string;
       background_color: string;
       icons: Array<{ src: string; sizes: string; type: string; purpose?: string }>;
+      shortcuts?: Array<{ name: string; url: string }>;
     };
 
     expect(manifest.name).toBeTruthy();
     expect(manifest.short_name).toBeTruthy();
     expect(manifest.start_url).toBe('/');
     expect(manifest.display).toBe('standalone');
+    expect(manifest.shortcuts?.[0]?.url).toBe('/?quickAdd=1');
     expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
     expect(manifest.background_color).toMatch(/^#[0-9a-f]{6}$/i);
 
@@ -58,9 +60,10 @@ describe('PWA manifest, icons & config baseline', () => {
     });
   });
 
-  it('index.html khai báo viewport, theme-color, manifest và apple-touch-icon', () => {
+  it('index.html khai báo viewport, viewport-fit=cover, theme-color, manifest và apple-touch-icon', () => {
     const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     expect(html).toContain('<meta name="viewport"');
+    expect(html).toContain('viewport-fit=cover');
     expect(html).toContain('<meta name="theme-color"');
     expect(html).toContain('<link rel="manifest" href="/manifest.json"');
     expect(html).toContain('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"');

@@ -10,13 +10,17 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "firebase emulators:exec --only firestore --project chitieu-rules-test \"npx vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project chitieu-rules-test \"npx vitest run --config vitest.rules.config.ts\"",
+    "generate:icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
+    "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-is": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

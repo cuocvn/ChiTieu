@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { Navigate, useLocation } from 'react-router-dom';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useAuth } from '../contexts/AuthContext';
 import { mapFirebaseAuthError, type MappedAuthError } from '../lib/authErrors';
 
@@ -201,6 +202,9 @@ export function LoginPage() {
   return (
     <main className="page-center auth-page">
       <section className="auth-card" aria-labelledby="auth-heading">
+        <div className="auth-topbar-row">
+          <ThemeSwitcher />
+        </div>
         <header className="auth-header">
           <div className="brand-badge" aria-hidden="true">
             🍜

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { getCategoryMeta } from '../lib/categories';
 import { formatVnd } from '../lib/parser';
 import type { FoodEntry } from '../services/entries';
 
@@ -7,13 +8,16 @@ export interface EntryListProps {
   loading?: boolean;
   onEdit: (entry: FoodEntry) => void;
   onDelete: (entry: FoodEntry) => Promise<void> | void;
+  onDeleteDay?: (group: DayGroup) => void;
   deletingId?: string | null;
+  hideGroupHeader?: boolean;
 }
 
 export interface DayGroup {
   dateKey: string;
   title: string;
   eatenSubtotal: number;
+  eatenCaloriesSubtotal: number;
   items: FoodEntry[];
 }
 
@@ -57,6 +61,7 @@ export function groupEntriesByDay(entries: FoodEntry[], now: Date = new Date()):
         dateKey: key,
         title: formatDayGroupTitle(entry.eatenAt, now),
         eatenSubtotal: 0,
+        eatenCaloriesSubtotal: 0,
         items: [],
       };
       groupsMap.set(key, group);
@@ -64,6 +69,7 @@ export function groupEntriesByDay(entries: FoodEntry[], now: Date = new Date()):
     group.items.push(entry);
     if (entry.status === 'eaten') {
       group.eatenSubtotal += entry.amount;
+      group.eatenCaloriesSubtotal += entry.calories;
     }
   }
 
@@ -83,7 +89,9 @@ export function EntryList({
   loading = false,
   onEdit,
   onDelete,
+  onDeleteDay,
   deletingId = null,
+  hideGroupHeader = false,
 }: EntryListProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const dayGroups = useMemo(() => groupEntriesByDay(entries), [entries]);
@@ -112,12 +120,12 @@ export function EntryList({
     return (
       <section className="empty-state-card" aria-label="Danh sách trống">
         <div className="empty-icon" aria-hidden="true">
-          🍽️
+          🐱🍽️
         </div>
-        <h3>Chưa có khoản chi tiêu nào</h3>
+        <h3>Hôm nay ăn gì chưa ghi ta?</h3>
         <p className="subtitle">
-          Gõ vào ô nhập nhanh phía trên (ví dụ: <code>cơm gà 30k</code> hoặc{' '}
-          <code>trà sữa 35k mai 15h</code>) để ghi lại bữa ăn đầu tiên.
+          Gõ món đầu tiên vào ô phía trên (VD: <code>cơm gà 30k</code> hoặc{' '}
+          <code>cơm gà 30k, trà đá 5k</code>) rồi bấm <strong>Enter</strong> là lưu ngay!
         </p>
       </section>
     );
@@ -132,17 +140,35 @@ export function EntryList({
     <section className="entry-groups" aria-label="Danh sách chi tiêu theo ngày">
       {dayGroups.map((group) => (
         <article key={group.dateKey} className="entry-group-card">
-          <header className="entry-group-header">
-            <h3>{group.title}</h3>
-            {group.eatenSubtotal > 0 && (
-              <span className="entry-group-subtotal">{formatVnd(group.eatenSubtotal)}</span>
-            )}
-          </header>
+          {!hideGroupHeader && (
+            <header className="entry-group-header">
+              <h3>{group.title}</h3>
+              <div className="entry-group-meta">
+                {group.eatenCaloriesSubtotal > 0 && (
+                  <span className="entry-group-calories">{`${group.eatenCaloriesSubtotal} kcal`}</span>
+                )}
+                {group.eatenSubtotal > 0 && (
+                  <span className="entry-group-subtotal">{formatVnd(group.eatenSubtotal)}</span>
+                )}
+                {onDeleteDay && (
+                  <button
+                    type="button"
+                    className="icon-action-btn danger-subtle"
+                    aria-label={`Xoá cả ngày ${group.title}`}
+                    onClick={() => onDeleteDay(group)}
+                  >
+                    Xoá ngày
+                  </button>
+                )}
+              </div>
+            </header>
+          )}
 
           <ul className="entry-items-list">
             {group.items.map((entry) => {
               const isDeleting = deletingId === entry.id;
               const isConfirming = confirmDeleteId === entry.id;
+              const catMeta = getCategoryMeta(entry.category);
 
               return (
                 <li key={entry.id} className="entry-row">
@@ -152,6 +178,10 @@ export function EntryList({
                     <div className="entry-info">
                       <div className="entry-title-line">
                         <span className="entry-name">{entry.name}</span>
+                        <span className="category-badge compact" style={{ borderColor: catMeta.color }}>
+                          <span aria-hidden="true">{catMeta.icon}</span>
+                          {catMeta.label}
+                        </span>
                         {entry.status === 'planned' && (
                           <span className="status-badge status-planned">Sắp ăn</span>
                         )}
@@ -166,7 +196,12 @@ export function EntryList({
                   </div>
 
                   <div className="entry-row-right">
-                    <strong className="entry-amount">{formatVnd(entry.amount)}</strong>
+                    <div className="entry-metrics">
+                      <strong className="entry-amount">{formatVnd(entry.amount)}</strong>
+                      {(entry.calories > 0 || entry.category === 'Ăn uống') && (
+                        <span className="entry-calories">{`${entry.calories} kcal`}</span>
+                      )}
+                    </div>
 
                     <div className="entry-row-actions">
                       <button

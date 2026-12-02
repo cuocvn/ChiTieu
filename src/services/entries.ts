@@ -11,19 +11,28 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
   type Query,
   type QueryConstraint,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import type { EntryStatus } from '../lib/parser';
+import { estimateCaloriesForExpense } from '../lib/foodDatabase';
+import {
+  DEFAULT_CATEGORY,
+  isExpenseCategory,
+  type EntryStatus,
+  type ExpenseCategory,
+} from '../lib/parser';
 
 export interface NewEntryInput {
   name: string;
   amount: number;
   eatenAt: Date;
   status: EntryStatus;
+  category?: ExpenseCategory;
+  calories?: number;
   note?: string;
 }
 
@@ -32,6 +41,8 @@ export interface UpdateEntryInput {
   amount?: number;
   eatenAt?: Date;
   status?: EntryStatus;
+  category?: ExpenseCategory;
+  calories?: number;
   note?: string;
 }
 
@@ -41,6 +52,8 @@ export interface FoodEntry {
   amount: number;
   eatenAt: Date;
   status: EntryStatus;
+  category: ExpenseCategory;
+  calories: number;
   note?: string;
   createdAt: Date | null;
   monthKey: string;
@@ -95,6 +108,14 @@ function validateAmount(amount: number): number {
   return rounded;
 }
 
+function validateCalories(calories: number): number {
+  const rounded = Math.round(calories);
+  if (!Number.isFinite(rounded) || rounded < 0 || rounded > 50_000) {
+    throw new Error('Lượng calo không hợp lệ (0–50.000 kcal).');
+  }
+  return rounded;
+}
+
 function isBrowserOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
@@ -130,12 +151,20 @@ export async function addEntry(
   const entriesCol = collection(targetDb, 'users', validUid, 'entries');
   const newDocRef = doc(entriesCol);
   const trimmedNote = entry.note?.trim();
+  const resolvedCategory: ExpenseCategory =
+    entry.category && isExpenseCategory(entry.category) ? entry.category : DEFAULT_CATEGORY;
+  const resolvedCalories =
+    entry.calories !== undefined
+      ? validateCalories(entry.calories)
+      : estimateCaloriesForExpense(trimmedName, resolvedCategory);
 
   const payload: Record<string, unknown> = {
     name: trimmedName,
     amount,
     eatenAt: Timestamp.fromDate(entry.eatenAt),
     status: entry.status,
+    category: resolvedCategory,
+    calories: resolvedCalories,
     monthKey,
     createdAt: serverTimestamp(),
     ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -181,6 +210,17 @@ export async function updateEntry(
     updatePayload.status = patch.status;
   }
 
+  if (patch.category !== undefined) {
+    if (!isExpenseCategory(patch.category)) {
+      throw new Error('Danh mục không hợp lệ.');
+    }
+    updatePayload.category = patch.category;
+  }
+
+  if (patch.calories !== undefined) {
+    updatePayload.calories = validateCalories(patch.calories);
+  }
+
   if (patch.note !== undefined) {
     const trimmedNote = patch.note.trim();
     updatePayload.note = trimmedNote ? trimmedNote : deleteField();
@@ -208,6 +248,23 @@ export async function deleteEntry(
 
   const entryRef = doc(targetDb, 'users', validUid, 'entries', trimmedId);
   await runMutationWithOfflineSupport(deleteDoc(entryRef), 'deleteEntry');
+}
+
+export async function deleteEntriesByIds(
+  uid: string,
+  entryIds: string[],
+  firestore?: Firestore | null,
+): Promise<void> {
+  const targetDb = getFirestoreInstance(firestore);
+  const validUid = assertValidUid(uid);
+  const cleanIds = entryIds.map((id) => id.trim()).filter(Boolean);
+  if (cleanIds.length === 0) return;
+
+  const batch = writeBatch(targetDb);
+  for (const id of cleanIds) {
+    batch.delete(doc(targetDb, 'users', validUid, 'entries', id));
+  }
+  await runMutationWithOfflineSupport(batch.commit(), 'deleteEntriesByIds');
 }
 
 export function buildEntriesQuery(
@@ -272,12 +329,23 @@ export function subscribeEntries(
           const data = docSnap.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>;
           const eatenAt = toDateSafe(data.eatenAt) ?? new Date();
           const createdAt = toDateSafe(data.createdAt);
+          const entryName = String(data.name ?? '');
+          const resolvedCategory = isExpenseCategory(data.category)
+            ? data.category
+            : DEFAULT_CATEGORY;
+          const resolvedCalories =
+            typeof data.calories === 'number' && Number.isFinite(data.calories)
+              ? Math.max(0, Math.round(data.calories))
+              : estimateCaloriesForExpense(entryName, resolvedCategory);
+
           return {
             id: docSnap.id,
-            name: String(data.name ?? ''),
+            name: entryName,
             amount: Number(data.amount ?? 0),
             eatenAt,
             status: (data.status === 'planned' ? 'planned' : 'eaten') as EntryStatus,
+            category: resolvedCategory,
+            calories: resolvedCalories,
             ...(typeof data.note === 'string' && data.note ? { note: data.note } : {}),
             createdAt,
             monthKey: typeof data.monthKey === 'string' ? data.monthKey : computeMonthKey(eatenAt),

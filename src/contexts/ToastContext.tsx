@@ -14,12 +14,16 @@ export interface ToastInput {
   type?: ToastType;
   message: string;
   durationMs?: number;
+  actionLabel?: string;
+  onAction?: () => void | Promise<void>;
 }
 
 interface ToastItem {
   id: string;
   type: ToastType;
   message: string;
+  actionLabel?: string;
+  onAction?: () => void | Promise<void>;
 }
 
 export interface ToastContextValue {
@@ -50,9 +54,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const showToast = useCallback(
-    ({ type = 'info', message, durationMs = DEFAULT_DURATION_MS }: ToastInput) => {
+    ({
+      type = 'info',
+      message,
+      durationMs = DEFAULT_DURATION_MS,
+      actionLabel,
+      onAction,
+    }: ToastInput) => {
       const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, type, message }]);
+      setToasts((prev) => [...prev.slice(-3), { id, type, message, actionLabel, onAction }]);
 
       if (durationMs > 0) {
         const timer = window.setTimeout(() => {
@@ -81,14 +91,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div key={toast.id} className={`toast-item toast-${toast.type}`} role="status">
             <span className="toast-message">{toast.message}</span>
-            <button
-              type="button"
-              className="toast-close"
-              aria-label="Đóng thông báo"
-              onClick={() => dismissToast(toast.id)}
-            >
-              ×
-            </button>
+            <div className="toast-actions">
+              {toast.actionLabel && toast.onAction && (
+                <button
+                  type="button"
+                  className="toast-action-btn"
+                  onClick={() => {
+                    const action = toast.onAction;
+                    dismissToast(toast.id);
+                    if (action) {
+                      void action();
+                    }
+                  }}
+                >
+                  {toast.actionLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                className="toast-close"
+                aria-label="Đóng thông báo"
+                onClick={() => dismissToast(toast.id)}
+              >
+                ×
+              </button>
+            </div>
           </div>
         ))}
       </div>

@@ -10,6 +10,8 @@ const sampleEntry: FoodEntry = {
   amount: 50000,
   eatenAt: new Date(2026, 11, 1, 12, 0, 0, 0),
   status: 'eaten',
+  category: 'Ăn uống',
+  calories: 520,
   note: 'không hành',
   createdAt: new Date(2026, 11, 1, 12, 0, 0, 0),
   monthKey: '2026-12',
@@ -36,6 +38,7 @@ describe('EntryModal', () => {
     await user.type(nameInput, 'bún bò đặc biệt');
     await user.clear(amountInput);
     await user.type(amountInput, '65000');
+    await user.selectOptions(screen.getByLabelText('Danh mục'), 'Mua sắm');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     expect(onSave).toHaveBeenCalledWith(
@@ -43,6 +46,7 @@ describe('EntryModal', () => {
       expect.objectContaining({
         name: 'bún bò đặc biệt',
         amount: 65000,
+        category: 'Mua sắm',
       }),
     );
     expect(onClose).toHaveBeenCalled();
